@@ -1,8 +1,9 @@
+mod analysis;
+
+use analysis::analyze_meteora;
 use anyhow::{Context, Result, anyhow};
 use clap::Parser;
 use serde_json::{Value, json};
-
-const METEORA_DLMM_PROGRAM_ID: &str = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
 
 const MAX_SUPPORTED_TRANSACTION_VERSION: u8 = 1;
 
@@ -31,7 +32,8 @@ async fn main() -> Result<()> {
                 {
                     "encoding": "json",
                     "commitment": "confirmed",
-                    "maxSupportedTransactionVersion": MAX_SUPPORTED_TRANSACTION_VERSION
+                    "maxSupportedTransactionVersion":
+                        MAX_SUPPORTED_TRANSACTION_VERSION
                 }
             ]
         }))
@@ -62,99 +64,56 @@ fn inspect_transaction(transaction: &Value) -> Result<()> {
 
     let failed = !meta.get("err").unwrap_or(&Value::Null).is_null();
 
-    println!("========== TRANSACTION ==========");
-    println!("Status: {}", if failed { "FAILED" } else { "SUCCESS" });
-
     let message = transaction
         .pointer("/transaction/message")
         .context("Transaction message missing")?;
-
-    // Static account keys.
-    let mut account_keys: Vec<String> = message
-        .get("accountKeys")
-        .and_then(Value::as_array)
-        .context("Account keys missing")?
-        .iter()
-        .filter_map(|key| {
-            key.as_str()
-                .or_else(|| key.get("pubkey").and_then(Value::as_str))
-                .map(str::to_owned)
-        })
-        .collect();
-
-    // Loaded addresses are appended in this order:
-    // writable first, then readonly.
-    if let Some(loaded) = meta.get("loadedAddresses") {
-        for field in ["writable", "readonly"] {
-            if let Some(keys) = loaded.get(field).and_then(Value::as_array) {
-                account_keys.extend(keys.iter().filter_map(Value::as_str).map(str::to_owned));
-            }
-        }
-    }
 
     let outer = message
         .get("instructions")
         .and_then(Value::as_array)
         .context("Instructions missing")?;
 
-    println!("Total accounts: {}", account_keys.len());
+    let static_accounts = message
+        .get("accountKeys")
+        .and_then(Value::as_array)
+        .context("Account keys missing")?;
+
+    let loaded_account_count = meta
+        .get("loadedAddresses")
+        .map(|loaded| {
+            ["writable", "readonly"]
+                .iter()
+                .filter_map(|field| loaded.get(*field).and_then(Value::as_array))
+                .map(Vec::len)
+                .sum::<usize>()
+        })
+        .unwrap_or(0);
+
+    let analysis = analyze_meteora(transaction)?;
+
+    println!("========== TRANSACTION ==========");
+    println!("Status: {}", if failed { "FAILED" } else { "SUCCESS" });
+    println!(
+        "Total accounts: {}",
+        static_accounts.len() + loaded_account_count
+    );
     println!("Outer instructions: {}", outer.len());
 
-    let mut outer_meteora_count = 0;
-    let mut inner_meteora_count = 0;
-    let mut meteora_parents = Vec::new();
-
-    // Inspect top-level instructions.
-    for (index, instruction) in outer.iter().enumerate() {
-        let label = format!("Outer #{index}");
-
-        if inspect_instruction(instruction, &account_keys, &label)? {
-            outer_meteora_count += 1;
-        }
-    }
-
-    // Inspect inner instructions (CPI calls).
-    if let Some(groups) = meta.get("innerInstructions").and_then(Value::as_array) {
-        for group in groups {
-            let parent = group
-                .get("index")
-                .and_then(Value::as_u64)
-                .context("Inner instruction group has invalid parent index")?
-                as usize;
-
-            let instructions = group
-                .get("instructions")
-                .and_then(Value::as_array)
-                .context("Inner instructions missing")?;
-
-            let mut parent_has_meteora = false;
-
-            for (index, instruction) in instructions.iter().enumerate() {
-                let label = format!("CPI from outer #{parent}, inner #{index}");
-
-                if inspect_instruction(instruction, &account_keys, &label)? {
-                    inner_meteora_count += 1;
-                    parent_has_meteora = true;
-                }
-            }
-
-            if parent_has_meteora {
-                meteora_parents.push(parent);
-            }
-        }
-    }
-
-    let total_meteora = outer_meteora_count + inner_meteora_count;
-
     println!("\n========== METEORA ANALYSIS ==========");
-    println!("Outer Meteora instructions: {outer_meteora_count}");
-    println!("Inner Meteora CPIs: {inner_meteora_count}");
-    println!("Total Meteora invocations: {total_meteora}");
+    println!(
+        "Outer Meteora instructions: {}",
+        analysis.outer_meteora_count
+    );
+    println!("Inner Meteora CPIs: {}", analysis.inner_meteora_count);
+    println!(
+        "Total Meteora invocations: {}",
+        analysis.total_invocations()
+    );
 
-    if !meteora_parents.is_empty() {
+    if !analysis.parent_indices.is_empty() {
         println!("\nParent instructions:");
 
-        for parent in meteora_parents {
+        for parent in &analysis.parent_indices {
             println!("  Outer #{parent}");
         }
     }
@@ -162,24 +121,52 @@ fn inspect_transaction(transaction: &Value) -> Result<()> {
     Ok(())
 }
 
-fn inspect_instruction(instruction: &Value, account_keys: &[String], label: &str) -> Result<bool> {
-    let Some(program_index) = instruction.get("programIdIndex").and_then(Value::as_u64) else {
-        println!("{label}: Missing or invalid programIdIndex");
-        return Ok(false);
-    };
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
 
-    let Some(program_id) = account_keys.get(program_index as usize) else {
-        println!("{label}: Invalid program index {program_index}");
-        return Ok(false);
-    };
+    fn load_fixture(json: &str) -> Value {
+        let response: Value = serde_json::from_str(json).expect("Invalid fixture JSON");
 
-    let is_meteora = program_id == METEORA_DLMM_PROGRAM_ID;
+        response
+            .get("result")
+            .filter(|result| !result.is_null())
+            .expect("Fixture has no transaction result")
+            .clone()
+    }
 
-    println!(
-        "{label}: {} [{}]",
-        program_id,
-        if is_meteora { "METEORA DLMM" } else { "OTHER" }
-    );
+    #[test]
+    fn detects_direct_meteora_instruction_and_cpis() {
+        let fixture = load_fixture(include_str!("../fixtures/transactions/direct_meteora.json"));
 
-    Ok(is_meteora)
+        let result = analyze_meteora(&fixture).unwrap();
+
+        assert_eq!(result.outer_meteora_count, 1);
+        assert_eq!(result.inner_meteora_count, 3);
+        assert_eq!(result.total_invocations(), 4);
+        assert_eq!(result.parent_indices, vec![4]);
+    }
+
+    #[test]
+    fn detects_meteora_cpis_from_another_program() {
+        let fixture = load_fixture(include_str!("../fixtures/transactions/cpi_meteora.json"));
+
+        let result = analyze_meteora(&fixture).unwrap();
+
+        assert_eq!(result.outer_meteora_count, 0);
+        assert_eq!(result.inner_meteora_count, 4);
+        assert_eq!(result.total_invocations(), 4);
+        assert_eq!(result.parent_indices, vec![1]);
+    }
+
+    #[test]
+    fn returns_zero_for_transaction_without_meteora() {
+        let fixture = load_fixture(include_str!("../fixtures/transactions/no_meteora.json"));
+
+        let result = analyze_meteora(&fixture).unwrap();
+
+        assert_eq!(result.total_invocations(), 0);
+        assert!(result.parent_indices.is_empty());
+    }
 }
