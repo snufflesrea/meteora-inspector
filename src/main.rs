@@ -1,4 +1,7 @@
 mod analysis;
+mod instruction;
+
+use instruction::{idl::DlmmIdl, parser::parse_meteora_instructions};
 
 use analysis::analyze_meteora;
 use anyhow::{Context, Result, anyhow};
@@ -91,6 +94,9 @@ fn inspect_transaction(transaction: &Value) -> Result<()> {
 
     let analysis = analyze_meteora(transaction)?;
 
+    let idl = DlmmIdl::load()?;
+    let decoded = parse_meteora_instructions(transaction, &idl)?;
+
     println!("========== TRANSACTION ==========");
     println!("Status: {}", if failed { "FAILED" } else { "SUCCESS" });
     println!(
@@ -115,6 +121,43 @@ fn inspect_transaction(transaction: &Value) -> Result<()> {
 
         for parent in &analysis.parent_indices {
             println!("  Outer #{parent}");
+        }
+    }
+
+    println!("\n========== DECODED DLMM INSTRUCTIONS ==========");
+
+    for instruction in &decoded {
+        let kind = if instruction.is_inner {
+            format!("INNER CPI | Parent #{}", instruction.parent_index.unwrap())
+        } else {
+            "OUTER".to_string()
+        };
+
+        println!("\n[{kind}]");
+
+        if instruction.is_event_cpi {
+            println!("Type: EVENT_CPI");
+
+            match &instruction.name {
+                Some(name) => println!("Event: {name}"),
+                None => println!("Event: UNKNOWN"),
+            }
+
+            if let Some(discriminator) = &instruction.event_discriminator {
+                println!("Event discriminator: {:?}", discriminator);
+            }
+        } else {
+            match &instruction.name {
+                Some(name) => println!("Instruction: {name}"),
+                None => println!("Instruction: UNKNOWN"),
+            }
+        }
+        println!("Discriminator: {:?}", instruction.discriminator);
+
+        println!("Accounts:");
+
+        for (name, address) in &instruction.accounts {
+            println!("  {name}: {address}");
         }
     }
 

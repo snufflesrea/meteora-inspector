@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
-const METEORA_DLMM_PROGRAM_ID: &str = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
+pub const METEORA_DLMM_PROGRAM_ID: &str = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
 
 #[derive(Debug, PartialEq)]
 pub struct MeteoraAnalysis {
@@ -16,7 +16,13 @@ impl MeteoraAnalysis {
     }
 }
 
-pub fn analyze_meteora(transaction: &Value) -> Result<MeteoraAnalysis> {
+/// Resolve all transaction account keys.
+///
+/// Solana order:
+/// 1. Static account keys
+/// 2. Loaded writable addresses
+/// 3. Loaded readonly addresses
+pub fn resolve_account_keys(transaction: &Value) -> Result<Vec<String>> {
     let meta = transaction
         .get("meta")
         .context("Transaction metadata missing")?;
@@ -25,7 +31,6 @@ pub fn analyze_meteora(transaction: &Value) -> Result<MeteoraAnalysis> {
         .pointer("/transaction/message")
         .context("Transaction message missing")?;
 
-    // Resolve static account keys.
     let static_keys = message
         .get("accountKeys")
         .and_then(Value::as_array)
@@ -41,24 +46,33 @@ pub fn analyze_meteora(transaction: &Value) -> Result<MeteoraAnalysis> {
         })
         .collect::<Result<Vec<_>>>()?;
 
-    // Append loaded addresses in Solana's required order:
-    // writable first, then readonly.
     if let Some(loaded) = meta.get("loadedAddresses") {
         for field in ["writable", "readonly"] {
             if let Some(keys) = loaded.get(field).and_then(Value::as_array) {
-                let loaded_keys = keys
-                    .iter()
-                    .map(|key| {
+                for key in keys {
+                    account_keys.push(
                         key.as_str()
-                            .map(str::to_owned)
-                            .context("Invalid loaded account key")
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-
-                account_keys.extend(loaded_keys);
+                            .context("Invalid loaded account key")?
+                            .to_owned(),
+                    );
+                }
             }
         }
     }
+
+    Ok(account_keys)
+}
+
+pub fn analyze_meteora(transaction: &Value) -> Result<MeteoraAnalysis> {
+    let meta = transaction
+        .get("meta")
+        .context("Transaction metadata missing")?;
+
+    let message = transaction
+        .pointer("/transaction/message")
+        .context("Transaction message missing")?;
+
+    let account_keys = resolve_account_keys(transaction)?;
 
     let outer = message
         .get("instructions")
@@ -69,14 +83,12 @@ pub fn analyze_meteora(transaction: &Value) -> Result<MeteoraAnalysis> {
     let mut inner_meteora_count = 0;
     let mut parent_indices = Vec::new();
 
-    // Inspect outer instructions.
     for instruction in outer {
         if is_meteora_instruction(instruction, &account_keys)? {
             outer_meteora_count += 1;
         }
     }
 
-    // Inspect inner instructions (CPI calls).
     if let Some(groups) = meta.get("innerInstructions").and_then(Value::as_array) {
         for group in groups {
             let parent = group
@@ -118,7 +130,7 @@ pub fn analyze_meteora(transaction: &Value) -> Result<MeteoraAnalysis> {
     })
 }
 
-fn is_meteora_instruction(instruction: &Value, account_keys: &[String]) -> Result<bool> {
+pub fn is_meteora_instruction(instruction: &Value, account_keys: &[String]) -> Result<bool> {
     let Some(program_index) = instruction.get("programIdIndex").and_then(Value::as_u64) else {
         return Ok(false);
     };
@@ -126,7 +138,7 @@ fn is_meteora_instruction(instruction: &Value, account_keys: &[String]) -> Resul
     let program_index = usize::try_from(program_index).context("Program index is too large")?;
 
     let Some(program_id) = account_keys.get(program_index) else {
-        return Ok(false);
+        bail!("Program account index out of bounds: {program_index}");
     };
 
     Ok(program_id == METEORA_DLMM_PROGRAM_ID)
