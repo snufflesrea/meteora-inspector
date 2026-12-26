@@ -1,10 +1,10 @@
-
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result, anyhow};
 use clap::Parser;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-const METEORA_DLMM_PROGRAM_ID: &str =
-    "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
+const METEORA_DLMM_PROGRAM_ID: &str = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
+
+const MAX_SUPPORTED_TRANSACTION_VERSION: u8 = 1;
 
 #[derive(Parser)]
 struct Args {
@@ -16,13 +16,12 @@ struct Args {
 async fn main() -> Result<()> {
     let args = Args::parse();
 
-    let rpc_url = std::env::var("SOLANA_RPC_URL")
-        .context("SOLANA_RPC_URL is not configured")?;
+    let rpc_url = std::env::var("SOLANA_RPC_URL").context("SOLANA_RPC_URL is not configured")?;
 
     let client = reqwest::Client::new();
 
     let response = client
-        .post(rpc_url)
+        .post(&rpc_url)
         .json(&json!({
             "jsonrpc": "2.0",
             "id": 1,
@@ -32,7 +31,7 @@ async fn main() -> Result<()> {
                 {
                     "encoding": "json",
                     "commitment": "confirmed",
-                    "maxSupportedTransactionVersion": 0
+                    "maxSupportedTransactionVersion": MAX_SUPPORTED_TRANSACTION_VERSION
                 }
             ]
         }))
@@ -74,8 +73,8 @@ fn inspect_transaction(transaction: &Value) -> Result<()> {
     let mut account_keys: Vec<String> = message
         .get("accountKeys")
         .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
+        .context("Account keys missing")?
+        .iter()
         .filter_map(|key| {
             key.as_str()
                 .or_else(|| key.get("pubkey").and_then(Value::as_str))
@@ -83,16 +82,12 @@ fn inspect_transaction(transaction: &Value) -> Result<()> {
         })
         .collect();
 
-    // Versioned transactions may contain additional accounts
-    // loaded through Address Lookup Tables.
+    // Loaded addresses are appended in this order:
+    // writable first, then readonly.
     if let Some(loaded) = meta.get("loadedAddresses") {
         for field in ["writable", "readonly"] {
             if let Some(keys) = loaded.get(field).and_then(Value::as_array) {
-                account_keys.extend(
-                    keys.iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_owned)
-                );
+                account_keys.extend(keys.iter().filter_map(Value::as_str).map(str::to_owned));
             }
         }
     }
@@ -105,65 +100,77 @@ fn inspect_transaction(transaction: &Value) -> Result<()> {
     println!("Total accounts: {}", account_keys.len());
     println!("Outer instructions: {}", outer.len());
 
-    let mut meteora_count = 0;
+    let mut outer_meteora_count = 0;
+    let mut inner_meteora_count = 0;
+    let mut meteora_parents = Vec::new();
 
+    // Inspect top-level instructions.
     for (index, instruction) in outer.iter().enumerate() {
-        if inspect_instruction(
-            instruction,
-            &account_keys,
-            &format!("Outer #{index}"),
-        ) {
-            meteora_count += 1;
+        let label = format!("Outer #{index}");
+
+        if inspect_instruction(instruction, &account_keys, &label)? {
+            outer_meteora_count += 1;
         }
     }
 
-    // Inner instructions represent CPI calls.
-    if let Some(groups) = meta
-        .get("innerInstructions")
-        .and_then(Value::as_array)
-    {
+    // Inspect inner instructions (CPI calls).
+    if let Some(groups) = meta.get("innerInstructions").and_then(Value::as_array) {
         for group in groups {
             let parent = group
                 .get("index")
                 .and_then(Value::as_u64)
-                .unwrap_or(0);
+                .context("Inner instruction group has invalid parent index")?
+                as usize;
 
-            if let Some(instructions) =
-                group.get("instructions").and_then(Value::as_array)
-            {
-                for (index, instruction) in instructions.iter().enumerate() {
-                    if inspect_instruction(
-                        instruction,
-                        &account_keys,
-                        &format!("CPI from outer #{parent}, inner #{index}"),
-                    ) {
-                        meteora_count += 1;
-                    }
+            let instructions = group
+                .get("instructions")
+                .and_then(Value::as_array)
+                .context("Inner instructions missing")?;
+
+            let mut parent_has_meteora = false;
+
+            for (index, instruction) in instructions.iter().enumerate() {
+                let label = format!("CPI from outer #{parent}, inner #{index}");
+
+                if inspect_instruction(instruction, &account_keys, &label)? {
+                    inner_meteora_count += 1;
+                    parent_has_meteora = true;
                 }
+            }
+
+            if parent_has_meteora {
+                meteora_parents.push(parent);
             }
         }
     }
 
-    println!("\nMeteora DLMM instructions: {meteora_count}");
+    let total_meteora = outer_meteora_count + inner_meteora_count;
+
+    println!("\n========== METEORA ANALYSIS ==========");
+    println!("Outer Meteora instructions: {outer_meteora_count}");
+    println!("Inner Meteora CPIs: {inner_meteora_count}");
+    println!("Total Meteora invocations: {total_meteora}");
+
+    if !meteora_parents.is_empty() {
+        println!("\nParent instructions:");
+
+        for parent in meteora_parents {
+            println!("  Outer #{parent}");
+        }
+    }
 
     Ok(())
 }
 
-fn inspect_instruction(
-    instruction: &Value,
-    account_keys: &[String],
-    label: &str,
-) -> bool {
-    let Some(program_index) = instruction
-        .get("programIdIndex")
-        .and_then(Value::as_u64)
-    else {
-        return false;
+fn inspect_instruction(instruction: &Value, account_keys: &[String], label: &str) -> Result<bool> {
+    let Some(program_index) = instruction.get("programIdIndex").and_then(Value::as_u64) else {
+        println!("{label}: Missing or invalid programIdIndex");
+        return Ok(false);
     };
 
     let Some(program_id) = account_keys.get(program_index as usize) else {
         println!("{label}: Invalid program index {program_index}");
-        return false;
+        return Ok(false);
     };
 
     let is_meteora = program_id == METEORA_DLMM_PROGRAM_ID;
@@ -174,5 +181,5 @@ fn inspect_instruction(
         if is_meteora { "METEORA DLMM" } else { "OTHER" }
     );
 
-    is_meteora
+    Ok(is_meteora)
 }
