@@ -1,12 +1,16 @@
 mod analysis;
 mod instruction;
 
-use instruction::{idl::DlmmIdl, parser::parse_meteora_instructions};
+use instruction::{idl::DlmmIdl, parser::parse_meteora_instructions, event::SwapEvent};
 
 use analysis::analyze_meteora;
 use anyhow::{Context, Result, anyhow};
 use clap::Parser;
 use serde_json::{Value, json};
+
+use solana_pubkey::Pubkey;
+
+use crate::instruction::event::SwapEventData;
 
 const MAX_SUPPORTED_TRANSACTION_VERSION: u8 = 1;
 
@@ -143,15 +147,16 @@ fn inspect_transaction(transaction: &Value) -> Result<()> {
                 None => println!("Event: UNKNOWN"),
             }
 
-            if let Some(discriminator) = &instruction.event_discriminator {
-                println!("Event discriminator: {:?}", discriminator);
+            if let Some(event) = &instruction.decoded_event {
+                print_swap_event(&event.data);
             }
         } else {
             match &instruction.name {
                 Some(name) => println!("Instruction: {name}"),
                 None => println!("Instruction: UNKNOWN"),
             }
-        }
+        };
+
         println!("Discriminator: {:?}", instruction.discriminator);
 
         println!("Accounts:");
@@ -162,6 +167,65 @@ fn inspect_transaction(transaction: &Value) -> Result<()> {
     }
 
     Ok(())
+}
+
+fn print_swap_event(event: &SwapEventData) {
+    match event {
+        SwapEventData::Swap(event) => {
+            println!("  Event type: Swap");
+            println!("  lb_pair: {}", Pubkey::new_from_array(event.lb_pair));
+            println!("  from: {}", Pubkey::new_from_array(event.from));
+            println!("  start_bin_id: {}", event.start_bin_id);
+            println!("  end_bin_id: {}", event.end_bin_id);
+            println!("  amount_in: {}", event.amount_in);
+            println!("  amount_out: {}", event.amount_out);
+            println!("  swap_for_y: {}", event.swap_for_y);
+            println!("  fee: {}", event.fee);
+            println!("  protocol_fee: {}", event.protocol_fee);
+            println!("  fee_bps: {}", event.fee_bps);
+            println!("  host_fee: {}", event.host_fee);
+        }
+
+        SwapEventData::Swap2Evt(event) => {
+            println!("  Event type: Swap2");
+            println!("  lb_pair: {}", Pubkey::new_from_array(event.lb_pair));
+            println!("  from: {}", Pubkey::new_from_array(event.from));
+            println!("  start_bin_id: {}", event.start_bin_id);
+            println!("  end_bin_id: {}", event.end_bin_id);
+            println!("  swap_for_y: {}", event.swap_for_y);
+            println!("  fee_bps: {}", event.fee_bps);
+            println!("  amount_in: {}", event.amount_in);
+            println!("  amount_left: {}", event.amount_left);
+            println!("  amount_out: {}", event.amount_out);
+            println!("  mm_fee: {}", event.mm_fee);
+            println!("  protocol_fee: {}", event.protocol_fee);
+            println!("  limit_order_fee: {}", event.limit_order_fee);
+            println!("  host_fee: {}", event.host_fee);
+            println!("  fees_on_input: {}", event.fees_on_input);
+            println!("  fees_on_token_x: {}", event.fees_on_token_x);
+        }
+
+        SwapEventData::Swap3Evt(event) => {
+            println!("  Event type: Swap3");
+            println!("  lb_pair: {}", Pubkey::new_from_array(event.lb_pair));
+            println!("  from: {}", Pubkey::new_from_array(event.from));
+            println!("  start_bin_id: {}", event.start_bin_id);
+            println!("  end_bin_id: {}", event.end_bin_id);
+            println!("  swap_for_y: {}", event.swap_for_y);
+            println!("  fee_bps: {}", event.fee_bps);
+            println!("  included_transfer_fee_amount_in: {}", event.included_transfer_fee_amount_in);
+            println!("  excluded_transfer_fee_amount_in: {}", event.excluded_transfer_fee_amount_in);
+            println!("  included_transfer_fee_amount_out: {}", event.included_transfer_fee_amount_out);
+            println!("  excluded_transfer_fee_amount_out: {}", event.excluded_transfer_fee_amount_out);
+            println!("  amount_left: {}", event.amount_left);
+            println!("  mm_fee: {}", event.mm_fee);
+            println!("  protocol_fee: {}", event.protocol_fee);
+            println!("  limit_order_fee: {}", event.limit_order_fee);
+            println!("  host_fee: {}", event.host_fee);
+            println!("  fees_on_input: {}", event.fees_on_input);
+            println!("  fees_on_token_x: {}", event.fees_on_token_x);
+        }
+    }
 }
 
 #[cfg(test)]
