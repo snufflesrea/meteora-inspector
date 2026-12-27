@@ -27,8 +27,7 @@ fn test_token_balance_increase() {
 
     let keys = vec!["TOKEN_ACCOUNT".to_string()];
 
-    let changes =
-        analyze_token_balance_changes(&meta, &keys).unwrap();
+    let changes = analyze_token_balance_changes(&meta, &keys).unwrap();
 
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0].change, 1_000_000);
@@ -51,8 +50,7 @@ fn test_token_account_closed() {
 
     let keys = vec!["TOKEN_ACCOUNT".to_string()];
 
-    let changes =
-        analyze_token_balance_changes(&meta, &keys).unwrap();
+    let changes = analyze_token_balance_changes(&meta, &keys).unwrap();
 
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0].change, -1_000_000);

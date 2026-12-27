@@ -1,24 +1,19 @@
 use axum::{
+    Json, Router,
     extract::State,
-    http::{header::CONTENT_TYPE, HeaderValue, Method, StatusCode},
+    http::{HeaderValue, Method, StatusCode, header::CONTENT_TYPE},
     routing::post,
-    Json,
-    Router,
 };
 use tower_http::cors::CorsLayer;
 
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use anyhow::{Context, Result};
 
 use crate::{
     analysis::analyze_meteora,
-    instruction::{
-        event::DecodedEvent,
-        idl::DlmmIdl,
-        parser::parse_meteora_instructions,
-    },
+    instruction::{event::DecodedEvent, idl::DlmmIdl, parser::parse_meteora_instructions},
 };
 
 const MAX_SUPPORTED_TRANSACTION_VERSION: u8 = 1;
@@ -33,7 +28,6 @@ pub struct AppState {
 pub struct AnalyzeRequest {
     pub signature: String,
 }
-
 
 pub fn router(state: AppState) -> Router {
     let cors = CorsLayer::new()
@@ -103,13 +97,12 @@ async fn analyze_handler(
             )
         })?;
 
-    let result = inspect_transaction(transaction)
-        .map_err(|error| {
-            (
-                StatusCode::UNPROCESSABLE_ENTITY,
-                format!("Failed to analyse transaction: {error:#}"),
-            )
-        })?;
+    let result = inspect_transaction(transaction).map_err(|error| {
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            format!("Failed to analyse transaction: {error:#}"),
+        )
+    })?;
 
     Ok(Json(result))
 }
@@ -126,10 +119,7 @@ fn inspect_transaction(transaction: &Value) -> Result<Value> {
         .get("meta")
         .context("Transaction metadata missing")?;
 
-    let failed = !meta
-        .get("err")
-        .unwrap_or(&Value::Null)
-        .is_null();
+    let failed = !meta.get("err").unwrap_or(&Value::Null).is_null();
 
     let message = transaction
         .pointer("/transaction/message")
@@ -150,9 +140,7 @@ fn inspect_transaction(transaction: &Value) -> Result<Value> {
         .map(|loaded| {
             ["writable", "readonly"]
                 .iter()
-                .filter_map(|field| {
-                    loaded.get(*field).and_then(Value::as_array)
-                })
+                .filter_map(|field| loaded.get(*field).and_then(Value::as_array))
                 .map(Vec::len)
                 .sum::<usize>()
         })
@@ -177,10 +165,7 @@ fn inspect_transaction(transaction: &Value) -> Result<Value> {
                 })
                 .collect();
 
-            let event = instruction
-                .decoded_event
-                .as_ref()
-                .map(event_to_json);
+            let event = instruction.decoded_event.as_ref().map(event_to_json);
 
             json!({
                 "parent_index": instruction.parent_index,

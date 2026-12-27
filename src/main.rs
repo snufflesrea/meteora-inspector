@@ -1,10 +1,6 @@
 use meteora_inspector::{
-    analysis::{analyze_meteora, MeteoraAnalysis},
-    instruction::{
-        event::SwapEventData,
-        idl::DlmmIdl,
-        parser::parse_meteora_instructions,
-    },
+    analysis::{MeteoraAnalysis, analyze_meteora},
+    instruction::{event::SwapEventData, idl::DlmmIdl, parser::parse_meteora_instructions},
 };
 
 use anyhow::{Context, Result, anyhow};

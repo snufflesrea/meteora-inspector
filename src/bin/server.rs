@@ -1,10 +1,9 @@
 use anyhow::Result;
-use meteora_inspector::api::{router, AppState};
+use meteora_inspector::api::{AppState, router};
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    let rpc_url = std::env::var("SOLANA_RPC_URL")
-        .expect("SOLANA_RPC_URL is not configured");
+    let rpc_url = std::env::var("SOLANA_RPC_URL").expect("SOLANA_RPC_URL is not configured");
 
     let state = AppState {
         rpc_url,
@@ -13,10 +12,13 @@ async fn main() -> Result<()> {
 
     let app = router(state);
 
-    let listener =
-        tokio::net::TcpListener::bind("0.0.0.0:3001").await?;
+    let port = std::env::var("PORT").unwrap_or_else(|_| "3001".to_string());
 
-    println!("Meteora Inspector API running on port 3001");
+    let address = format!("0.0.0.0:{port}");
+
+    let listener = tokio::net::TcpListener::bind(&address).await?;
+
+    println!("Meteora Inspector API running on port {}", port);
 
     axum::serve(listener, app).await?;
 
