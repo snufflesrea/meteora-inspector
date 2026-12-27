@@ -1,252 +1,351 @@
 # Meteora Inspector
 
-A Rust-based Solana transaction inspector focused on **Meteora DLMM** transactions.
+**A Solana transaction inspection and analysis tool for Meteora DLMM.**
 
-Meteora Inspector aims to turn raw Solana transaction data into structured, human-readable explanations. It is designed for developers, builders, and security researchers who want to understand which Meteora instructions were executed, which accounts were involved, how CPIs were invoked, and how token balances changed.
+[**Try the Web App**](https://meteora-inspector-web-flax.vercel.app/)
 
-> **Project status:** Early development / MVP in progress. Feature support and decoding coverage are not yet complete.
+Meteora Inspector helps developers, builders, and security researchers understand what happens inside a Solana transaction involving [Meteora DLMM](https://meteora.ag/).
 
-## Goals
+Instead of manually navigating transaction logs, instructions, and account data on a block explorer, Meteora Inspector turns raw Solana transaction data into structured, human-readable analysis.
 
-- Fetch Solana transactions by signature.
-- Detect Meteora DLMM program instructions.
-- Decode supported instruction names and arguments using Meteora's published IDL.
-- Resolve instruction account indexes to public keys.
-- Inspect inner instructions and cross-program invocations (CPIs).
-- Reconstruct SOL and SPL token balance changes from transaction metadata.
-- Produce machine-readable JSON and readable CLI reports.
+Paste a transaction signature into the web application or use the CLI to inspect:
 
-The initial release focuses on **inspection and explanation**, not transaction submission, automated trading, or a guarantee that a transaction or pool is safe.
+- Meteora DLMM instructions executed in a transaction.
+- Outer instructions and inner instructions (CPIs).
+- Instruction names, arguments, and associated accounts.
+- Decoded Meteora events.
+- Token balance changes before and after execution.
+- Transaction-level execution details.
 
-## Planned MVP scope
+The goal is to make Solana transaction analysis easier, particularly when investigating DeFi protocol behavior, debugging transactions, or researching potential smart contract vulnerabilities.
 
-1. Retrieve a transaction through Solana JSON-RPC.
-2. Identify Meteora DLMM instructions in outer and inner instruction lists.
-3. Decode supported instruction discriminators and arguments.
-4. Resolve static and Address Lookup Table (ALT) account keys.
-5. Display instruction accounts and CPI activity.
-6. Summarize pre/post SOL and token balances.
-7. Export a structured transaction report.
+## Try Meteora Inspector
 
-Support for DAMM v2, Dynamic Bonding Curve, and other Meteora products is outside the initial DLMM-focused MVP.
+**Web application:** https://meteora-inspector-web-flax.vercel.app/
+
+1. Open the web application.
+2. Insert a Solana transaction signature.
+3. Click **Analyse**.
+4. Review the transaction inspection results.
+
+The web interface provides a simple entry point for users who want to inspect transactions without installing Rust or running CLI commands.
+
+## Why Meteora Inspector?
+
+Understanding a complex Solana transaction can require examining multiple layers of execution.
+
+A single transaction may contain:
+- Multiple top-level instructions.
+- Cross-program invocations (CPIs).
+- Multiple token transfers.
+- Program-specific events.
+- Changes to SOL and SPL token balances.
+
+For security researchers, understanding these interactions is important when investigating incorrect accounting, unexpected token movements, missing authorization checks, and other protocol-level issues.
+
+Meteora Inspector aims to simplify this process by combining transaction parsing, instruction decoding, event analysis, and balance reconstruction into one inspection workflow.
+
+**This project is an analysis tool, not an automated trading application or a security certification service.**
+
+## Features
+
+| Feature | Description |
+|---|---|
+| Transaction fetching | Retrieve Solana transactions through JSON-RPC. |
+| Versioned transactions | Support versioned transactions and loaded account keys. |
+| Instruction parsing | Identify Meteora DLMM instructions. |
+| CPI inspection | Inspect inner instructions and their parent instructions. |
+| Instruction decoding | Decode supported instruction discriminators and arguments. |
+| Event decoding | Decode supported Meteora program events. |
+| Account resolution | Resolve instruction account indexes to public keys. |
+| Balance analysis | Inspect SOL and SPL token balance changes. |
+| Web interface | Inspect transactions through a browser. |
+| CLI | Run transaction analysis from the terminal. |
+
+*Decoding coverage depends on the supported instruction and event definitions. Unsupported variants should not be assumed to be fully interpreted.*
 
 ## Architecture
 
-The application is organized as a pipeline:
+Meteora Inspector uses a Rust backend to fetch and analyze transactions, with a web frontend providing a user-friendly interface.
 
 ```text
-Transaction signature
-        |
-        v
-CLI / input validation
-        |
-        v
-Solana RPC fetcher
-        |
-        v
-Transaction parser
-        |
-        +-----------------------------+
-        |                             |
-        v                             v
-Instruction decoder              Account resolver
-        |                             |
-        +--------------+--------------+
-                       |
-                       v
-                 CPI analyzer
-                       |
-                       v
-              Balance reconstructor
-                       |
-                       v
-              Transaction analyzer
-                       |
-                       v
-              JSON / CLI report
+                  User
+                   |
+          +--------+--------+
+          |                 |
+          v                 v
+       Web App             CLI
+          |                 |
+          v                 |
+       Axum API             |
+          |                 |
+          +--------+--------+
+                   |
+                   v
+             Solana RPC
+                   |
+                   v
+          Transaction Parser
+                   |
+          +--------+--------+
+          |                 |
+          v                 v
+    Instruction Decoder  Account Resolver
+          |                 |
+          +--------+--------+
+                   |
+                   v
+              CPI Analyzer
+                   |
+                   v
+             Event Decoder
+                   |
+                   v
+          Balance Reconstructor
+                   |
+                   v
+          Transaction Analyzer
+                   |
+                   v
+             JSON Response
+                   |
+                   v
+            Web UI / CLI
 ```
 
-Keep RPC retrieval separate from decoding. This allows parsers and analyzers to be tested against saved transaction fixtures without a live RPC connection.
+The architecture separates RPC retrieval from transaction parsing and analysis. This makes it possible to test the analysis components against saved transaction fixtures without requiring a live RPC connection.
 
-## Repository layout
+## Technology Stack
 
-The planned layout is:
-
-```text
-meteora-inspector/
-├── Cargo.toml
-├── Cargo.lock
-├── README.md
-├── PROJECT.md
-├── LICENSE
-├── .gitignore
-├── .env.example
-├── src/
-│   ├── main.rs
-│   ├── lib.rs
-│   ├── cli/
-│   │   ├── mod.rs
-│   │   └── args.rs
-│   ├── rpc/
-│   │   ├── mod.rs
-│   │   └── client.rs
-│   ├── parser/
-│   │   ├── mod.rs
-│   │   ├── transaction.rs
-│   │   └── accounts.rs
-│   ├── instruction/
-│   │   ├── mod.rs
-│   │   ├── decoder.rs
-│   │   └── types.rs
-│   ├── cpi/
-│   │   ├── mod.rs
-│   │   └── analyzer.rs
-│   ├── balance/
-│   │   ├── mod.rs
-│   │   └── analyzer.rs
-│   ├── analyzer/
-│   │   ├── mod.rs
-│   │   └── transaction.rs
-│   └── report/
-│       ├── mod.rs
-│       └── formatter.rs
-├── fixtures/
-│   ├── transactions/
-│   └── expected/
-└── tests/
-    ├── rpc_tests.rs
-    ├── instruction_tests.rs
-    └── transaction_tests.rs
-```
-
-The implementation may evolve as the project grows. Avoid creating abstractions before they are needed.
-
-## Technology
-
-| Area | Planned technology |
+| Area | Technology |
 |---|---|
-| Language | Rust |
+| Backend | Rust |
+| HTTP API | Axum |
 | Async runtime | Tokio |
-| HTTP client | Reqwest |
+| Frontend | Next.js / React |
+| Frontend deployment | Vercel |
 | Serialization | Serde / serde_json |
-| CLI | Clap |
-| Error handling | anyhow initially; typed errors where useful |
-| Instruction data | Base58 decoding and IDL/Borsh-compatible decoding |
-| Tests | Rust unit and integration tests |
+| Error handling | anyhow |
+| Blockchain | Solana |
 | Data source | Solana JSON-RPC |
-| Protocol reference | Meteora DLMM published IDL and developer documentation |
+| Instruction decoding | Base58 / Borsh / Meteora IDL |
+| Testing | Rust unit and integration tests |
 
-The initial prototype uses raw JSON-RPC so the transaction response shape is explicit and easy to inspect. Solana SDK crates can be introduced when they provide clear value. Pin compatible crate versions and document any version constraints.
-
-## Quick start
+## Getting Started
 
 ### Requirements
 
-- A recent stable Rust toolchain.
-- Cargo.
+- Rust and Cargo (stable toolchain).
+- Node.js and npm.
 - Access to a Solana JSON-RPC endpoint.
 - A Solana transaction signature for testing.
 
-### Clone and build
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-account>/meteora-inspector.git
+git clone https://github.com/snufflesrea/meteora-inspector.git
+
 cd meteora-inspector
-
-cargo check
-cargo test
 ```
 
-### Configure RPC
+### 2. Configure Solana RPC
 
-Set an RPC endpoint in your shell:
+Create a `.env` file in the Rust backend project directory:
+
+```env
+SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
+```
+
+For repeated development, use an RPC provider endpoint with sufficient rate limits.
+
+Never commit RPC credentials or API keys.
+
+### 3. Run the Rust backend locally
+
+Install dependencies and compile the project:
 
 ```bash
-export SOLANA_RPC_URL="https://api.mainnet-beta.solana.com"
+cargo check
 ```
 
-Public RPC endpoints may enforce rate limits. For repeated development and testing, use an RPC provider endpoint you are authorized to use.
+Run the Axum API server using its configured server binary:
 
-### Run
+```bash
+cargo run --bin <API_BINARY_NAME>
+```
 
-The initial CLI interface is planned as:
+The API binary name should match the corresponding target in `Cargo.toml` or `src/bin/`.
+
+Make sure the server is listening on the address configured by the application.
+
+### 4. Run the frontend locally
+
+Open another terminal and navigate to the frontend directory:
+
+```bash
+cd web
+```
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Configure the frontend API endpoint in `.env.local`:
+
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8080
+```
+
+Replace the URL with the actual local Axum server address if different.
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+Open:
+
+```text
+http://localhost:3000
+```
+
+You should now be able to submit a transaction signature through the local web interface.
+
+*Note: The frontend directory and API endpoint should match the actual project configuration.*
+
+## Using the CLI
+
+Meteora Inspector can also be used directly from the terminal.
+
+Make sure `SOLANA_RPC_URL` is configured.
+
+Run:
 
 ```bash
 cargo run -- <TRANSACTION_SIGNATURE>
 ```
 
-The exact command and output may change while the MVP is being implemented.
+Example:
 
-## Data and decoding notes
+```bash
+cargo run -- 4NVT5XtSsgnacraa4RKzZ7vB6KTCqx4qdvaSDAKLMGSQC44Ez46F5r7QpACEQj
+```
 
-- Solana transactions can use legacy or versioned message formats.
-- Versioned transactions may reference additional accounts through Address Lookup Tables. Correct account resolution must include loaded writable and readonly addresses in the order specified by the RPC response.
-- Inner instructions represent CPI activity. They should be associated with their parent outer instruction using the metadata's parent instruction index.
-- Instruction account indexes refer to the transaction's resolved account-key list, not arbitrary account positions.
-- Anchor instruction discriminators and argument layouts must be derived from the relevant published IDL/version. Do not guess instruction layouts or assume every instruction variant has identical arguments.
-- Token amounts should be handled as integer base units. Apply token decimals only for display.
-- A transaction's metadata can be unavailable or incomplete for some RPC responses. The tool should report missing data rather than silently inventing values.
+The CLI fetches the transaction and runs the available inspection pipeline.
 
-## Accuracy and security principles
+This is useful for:
+- Quickly inspecting transactions during development.
+- Investigating Meteora DLMM instruction execution.
+- Checking outer and inner instruction activity.
+- Reproducing transaction analysis during security research.
 
-Meteora Inspector is an analysis aid, not an audit or safety certification.
+## Data and Decoding Notes
 
-- Clearly distinguish observed transaction metadata from inferred explanations.
-- Preserve raw instruction data and account addresses in reports so users can independently verify results.
-- Report unsupported instructions as unknown instead of mislabeling them.
-- Handle failed transactions separately from successful transactions.
-- Do not assume every token transfer is a direct user payment; account ownership and instruction context matter.
-- Do not claim that a pool, token, transaction, or protocol is safe based only on this tool's output.
-- Never commit RPC credentials, private keys, seed phrases, or other secrets.
+Solana transactions introduce several details that must be handled correctly:
+
+- **Versioned transactions:** Account resolution must include loaded writable and readonly addresses in the correct order.
+- **Inner instructions:** CPI instructions must be associated with their parent outer instruction.
+- **Account indexes:** Instruction account indexes refer to the resolved transaction account-key list.
+- **Instruction discriminators:** Anchor discriminators and argument layouts must follow the relevant Meteora IDL version.
+- **Events:** Event payloads must be decoded using the correct event structure.
+- **Token balances:** Amounts should remain integer base units internally. Token decimals should only be applied for display.
+- **Transaction metadata:** Missing or incomplete metadata should be reported instead of silently producing inferred values.
 
 ## Testing
 
-Use saved, sanitized transaction fixtures for deterministic tests.
+Run the Rust test suite:
 
-Recommended coverage:
+```bash
+cargo test
+```
+
+Check formatting:
+
+```bash
+cargo fmt --all -- --check
+```
+
+Run Clippy:
+
+```bash
+cargo clippy --all-targets --all-features -- -D warnings
+```
+
+Recommended test coverage:
 
 - Valid and invalid transaction signatures.
 - RPC errors and null transaction results.
 - Successful and failed transactions.
 - Legacy and versioned transactions.
-- Address Lookup Table account resolution.
-- Meteora instructions in outer and inner instruction lists.
-- Unknown program IDs and unsupported instruction discriminators.
-- Missing or partially populated metadata.
-- Token balance changes, decimal formatting, and native SOL fees.
+- Address Lookup Table resolution.
+- Outer and inner Meteora instructions.
+- Unknown instruction discriminators.
+- Event decoding.
+- Token balance changes.
+- Missing or incomplete transaction metadata.
 
-When adding a supported instruction, include at least one fixture and tests for its discriminator, arguments, accounts, and report output.
-
-## Contributing
-
-Contributions are welcome.
-
-1. Open an issue describing the bug, feature, or protocol behavior.
-2. Keep changes focused and explain the reasoning.
-3. Add or update tests and fixtures.
-4. Run:
-
-   ```bash
-   cargo fmt --all -- --check
-   cargo clippy --all-targets --all-features -- -D warnings
-   cargo test
-   ```
-
-5. Open a pull request with a concise summary, test evidence, and any relevant transaction signature or sanitized fixture.
-
-For protocol-specific changes, cite the relevant Meteora IDL, documentation, or reproducible on-chain example.
+When adding support for a new instruction or event, include a representative transaction fixture and regression tests.
 
 ## Roadmap
 
-See [`PROJECT.md`](PROJECT.md) for the development plan, architecture details, milestones, and first implementation task.
+The project is being developed incrementally.
+
+- [x] Solana transaction fetching.
+- [x] Versioned transaction support.
+- [x] Static and loaded account resolution.
+- [x] Meteora DLMM instruction detection.
+- [x] Outer and inner instruction inspection.
+- [x] Instruction decoding.
+- [x] Meteora event decoding.
+- [x] Token balance analysis.
+- [x] Axum API integration.
+- [x] Web frontend.
+- [ ] Expand instruction and event decoding coverage.
+- [ ] Improve transaction interpretation and security-focused explanations.
+- [ ] Expand regression test coverage.
+- [ ] Support additional Meteora products.
+
+The initial focus is Meteora DLMM. Support for DAMM v2, Dynamic Bonding Curve, and other Meteora products may be considered separately.
+
+For more information about development milestones and implementation details, see [PROJECT.md](PROJECT.md).
+
+## Accuracy and Security Principles
+
+Meteora Inspector is an analysis aid, not an audit or safety certification.
+
+- Distinguish observed transaction data from inferred explanations.
+- Preserve raw instruction data and account addresses.
+- Report unsupported instructions instead of mislabeling them.
+- Handle failed transactions separately from successful transactions.
+- Do not assume every token transfer represents a direct user payment.
+- Never claim a transaction, pool, token, or protocol is safe based solely on the analysis output.
+
+## Contributing
+
+Contributions are welcome!
+
+1. Open an issue describing the bug, feature, or protocol behavior.
+2. Keep changes focused and explain the reasoning.
+3. Add or update tests and transaction fixtures.
+4. Run formatting, Clippy, and tests.
+5. Submit a pull request with a concise summary and test evidence.
+
+For protocol-specific changes, reference the relevant Meteora IDL, documentation, or reproducible on-chain transaction.
 
 ## Disclaimer
 
-This project is provided for educational, development, and research purposes. Transaction interpretation may be incomplete or incorrect, especially for unsupported instructions, unusual token programs, or incomplete RPC metadata. Verify important conclusions independently.
+This project is provided for educational, development, and security research purposes.
+
+Transaction interpretation may be incomplete or incorrect, particularly for unsupported instructions, unusual token programs, or incomplete RPC metadata. Always verify important conclusions independently.
 
 ## References
 
-- [Meteora documentation](https://docs.meteora.ag/)
-- [Meteora GitHub organization](https://github.com/MeteoraAg)
-- [Solana documentation](https://solana.com/docs)
+- [Meteora Documentation](https://docs.meteora.ag/)
+- [Meteora GitHub](https://github.com/MeteoraAg)
+- [Solana Documentation](https://solana.com/docs)
 - [Solana JSON-RPC API](https://solana.com/docs/rpc)
+- [Meteora Inspector Web App](https://meteora-inspector-web-flax.vercel.app/)
+- [Source Code](https://github.com/snufflesrea/meteora-inspector)
