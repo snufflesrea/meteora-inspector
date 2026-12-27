@@ -1,6 +1,8 @@
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
+use crate::balance::{TokenBalanceChange, analyze_token_balance_changes};
+
 pub const METEORA_DLMM_PROGRAM_ID: &str = "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo";
 
 #[derive(Debug, PartialEq)]
@@ -8,6 +10,7 @@ pub struct MeteoraAnalysis {
     pub outer_meteora_count: usize,
     pub inner_meteora_count: usize,
     pub parent_indices: Vec<usize>,
+    pub token_balance_changes: Vec<TokenBalanceChange>,
 }
 
 impl MeteoraAnalysis {
@@ -123,10 +126,13 @@ pub fn analyze_meteora(transaction: &Value) -> Result<MeteoraAnalysis> {
         }
     }
 
+    let token_balance_changes = analyze_token_balance_changes(&transaction["meta"], &account_keys)?;
+
     Ok(MeteoraAnalysis {
         outer_meteora_count,
         inner_meteora_count,
         parent_indices,
+        token_balance_changes,
     })
 }
 

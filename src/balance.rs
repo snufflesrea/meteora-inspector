@@ -1,9 +1,9 @@
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct TokenBalanceChange {
     pub account_index: usize,
     pub token_account: String,
@@ -44,13 +44,9 @@ struct TokenBalance {
     ui_token_amount: TokenAmount,
 }
 
-fn parse_token_balances(
-    balances: Option<&Value>,
-) -> Result<Vec<TokenBalance>> {
+fn parse_token_balances(balances: Option<&Value>) -> Result<Vec<TokenBalance>> {
     match balances {
-        Some(value) if value.is_array() => {
-            Ok(serde_json::from_value(value.clone())?)
-        }
+        Some(value) if value.is_array() => Ok(serde_json::from_value(value.clone())?),
         _ => Ok(Vec::new()),
     }
 }
@@ -63,10 +59,7 @@ pub fn analyze_token_balance_changes(
     let post = parse_token_balances(meta.get("postTokenBalances"))?;
 
     // Key by account index and mint.
-    let mut balances: BTreeMap<
-        (usize, String),
-        (Option<String>, u8, u64, u64),
-    > = BTreeMap::new();
+    let mut balances: BTreeMap<(usize, String), (Option<String>, u8, u64, u64)> = BTreeMap::new();
 
     for balance in pre {
         let amount = balance.ui_token_amount.amount.parse::<u64>()?;
@@ -83,9 +76,14 @@ pub fn analyze_token_balance_changes(
 
         let entry = balances
             .entry((balance.account_index, balance.mint))
-            .or_insert((balance.owner, balance.ui_token_amount.decimals, 0, 0));
+            .or_insert((
+                balance.owner.clone(),
+                balance.ui_token_amount.decimals,
+                0,
+                0,
+            ));
 
-        entry.0 = balance.owner.or(entry.0.clone());
+        entry.0 = balance.owner.clone().or(entry.0.clone());
         entry.1 = balance.ui_token_amount.decimals;
         entry.3 = amount;
     }
@@ -101,10 +99,7 @@ pub fn analyze_token_balance_changes(
 
         let token_account = account_keys
             .get(account_index)
-            .ok_or_else(|| anyhow!(
-                "Invalid token account index: {}",
-                account_index
-            ))?
+            .ok_or_else(|| anyhow!("Invalid token account index: {}", account_index))?
             .clone();
 
         changes.push(TokenBalanceChange {

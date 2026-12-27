@@ -1,7 +1,8 @@
 mod analysis;
+mod balance;
 mod instruction;
 
-use instruction::{idl::DlmmIdl, parser::parse_meteora_instructions, event::SwapEvent};
+use instruction::{event::SwapEvent, idl::DlmmIdl, parser::parse_meteora_instructions};
 
 use analysis::analyze_meteora;
 use anyhow::{Context, Result, anyhow};
@@ -10,7 +11,7 @@ use serde_json::{Value, json};
 
 use solana_pubkey::Pubkey;
 
-use crate::instruction::event::SwapEventData;
+use crate::{analysis::MeteoraAnalysis, instruction::event::SwapEventData};
 
 const MAX_SUPPORTED_TRANSACTION_VERSION: u8 = 1;
 
@@ -164,6 +165,8 @@ fn inspect_transaction(transaction: &Value) -> Result<()> {
         for (name, address) in &instruction.accounts {
             println!("  {name}: {address}");
         }
+
+        print_token_balance_change(&analysis);
     }
 
     Ok(())
@@ -213,10 +216,22 @@ fn print_swap_event(event: &SwapEventData) {
             println!("  end_bin_id: {}", event.end_bin_id);
             println!("  swap_for_y: {}", event.swap_for_y);
             println!("  fee_bps: {}", event.fee_bps);
-            println!("  included_transfer_fee_amount_in: {}", event.included_transfer_fee_amount_in);
-            println!("  excluded_transfer_fee_amount_in: {}", event.excluded_transfer_fee_amount_in);
-            println!("  included_transfer_fee_amount_out: {}", event.included_transfer_fee_amount_out);
-            println!("  excluded_transfer_fee_amount_out: {}", event.excluded_transfer_fee_amount_out);
+            println!(
+                "  included_transfer_fee_amount_in: {}",
+                event.included_transfer_fee_amount_in
+            );
+            println!(
+                "  excluded_transfer_fee_amount_in: {}",
+                event.excluded_transfer_fee_amount_in
+            );
+            println!(
+                "  included_transfer_fee_amount_out: {}",
+                event.included_transfer_fee_amount_out
+            );
+            println!(
+                "  excluded_transfer_fee_amount_out: {}",
+                event.excluded_transfer_fee_amount_out
+            );
             println!("  amount_left: {}", event.amount_left);
             println!("  mm_fee: {}", event.mm_fee);
             println!("  protocol_fee: {}", event.protocol_fee);
@@ -225,6 +240,26 @@ fn print_swap_event(event: &SwapEventData) {
             println!("  fees_on_input: {}", event.fees_on_input);
             println!("  fees_on_token_x: {}", event.fees_on_token_x);
         }
+    }
+}
+
+fn print_token_balance_change(analysis: &MeteoraAnalysis) {
+    println!("\n\nToken Balance Changes:");
+
+    for change in &analysis.token_balance_changes {
+        let sign = if change.change > 0 { "+" } else { "" };
+
+        println!("  Mint: {}", change.mint);
+
+        println!("  Account: {}", change.token_account);
+
+        println!("  Owner: {}", change.owner.as_deref().unwrap_or("Unknown"));
+
+        println!("  Before: {:.6}", change.pre_amount_ui());
+
+        println!("  After: {:.6}", change.post_amount_ui());
+
+        println!("  Change: {}{:.6}\n", sign, change.change_ui().abs());
     }
 }
 

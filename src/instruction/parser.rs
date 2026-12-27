@@ -221,7 +221,7 @@ mod tests {
         assert_eq!(events[2].name, "Swap3Evt");
 
         assert!(matches!(events[0].data, SwapEventData::Swap(_)));
-assert!(matches!(events[1].data, SwapEventData::Swap2Evt(_)));
-assert!(matches!(events[2].data, SwapEventData::Swap3Evt(_)));
+        assert!(matches!(events[1].data, SwapEventData::Swap2Evt(_)));
+        assert!(matches!(events[2].data, SwapEventData::Swap3Evt(_)));
     }
 }
