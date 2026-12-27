@@ -1,17 +1,17 @@
-mod analysis;
-mod balance;
-mod instruction;
+use meteora_inspector::{
+    analysis::{analyze_meteora, MeteoraAnalysis},
+    instruction::{
+        event::SwapEventData,
+        idl::DlmmIdl,
+        parser::parse_meteora_instructions,
+    },
+};
 
-use instruction::{event::SwapEvent, idl::DlmmIdl, parser::parse_meteora_instructions};
-
-use analysis::analyze_meteora;
 use anyhow::{Context, Result, anyhow};
 use clap::Parser;
 use serde_json::{Value, json};
 
 use solana_pubkey::Pubkey;
-
-use crate::{analysis::MeteoraAnalysis, instruction::event::SwapEventData};
 
 const MAX_SUPPORTED_TRANSACTION_VERSION: u8 = 1;
 
