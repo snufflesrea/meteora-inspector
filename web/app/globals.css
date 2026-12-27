@@ -1,0 +1,113 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --ink: #172033;
+  --muted: #778195;
+  --line: #e4e8ef;
+  --soft: #f5f7fa;
+  --accent: #3659d9;
+  --accent-dark: #2948bd;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: #f2f4f8; color: var(--ink); font-family: 'DM Sans', sans-serif; }
+button, input, textarea { font: inherit; }
+.app-shell { min-height: 100vh; }
+.topbar {
+  height: 76px; padding: 0 34px; background: #fff; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 5;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; color: white; background: var(--ink); font: 800 20px 'Manrope'; }
+.brand-name { font: 800 14px 'Manrope'; letter-spacing: -.2px; }
+.brand-subtitle { margin-top: 3px; font-size: 11px; color: var(--muted); }
+.primary-button { border: 0; border-radius: 9px; padding: 11px 16px; color: white; background: var(--accent); font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 3px 8px #3659d925; }
+.primary-button:hover { background: var(--accent-dark); }
+.primary-button span { margin-left: 7px; }
+.workspace { display: grid; grid-template-columns: 430px minmax(0, 1fr); min-height: calc(100vh - 76px); }
+.editor-panel { padding: 30px 28px 26px; background: #fff; border-right: 1px solid var(--line); }
+.panel-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 27px; }
+.eyebrow { margin: 0 0 7px; color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: 1.5px; }
+.panel-heading h1 { margin: 0; font: 800 20px 'Manrope'; letter-spacing: -.6px; }
+.step-chip { padding: 6px 8px; border-radius: 6px; background: #f0f3ff; color: var(--accent); font-size: 10px; font-weight: 700; }
+.form-section { padding: 0 0 23px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+.form-section h2 { margin: 0 0 15px; font: 700 13px 'Manrope'; }
+label { display: block; margin-bottom: 13px; color: #4f596c; font-size: 11px; font-weight: 700; }
+input, textarea { display: block; width: 100%; margin-top: 7px; border: 1px solid #dfe4ec; border-radius: 7px; outline: none; background: #fff; color: var(--ink); font-size: 12px; font-weight: 400; transition: border .15s, box-shadow .15s; }
+input { height: 39px; padding: 0 11px; }
+textarea { padding: 11px; resize: vertical; }
+input:focus, textarea:focus { border-color: #8da2f2; box-shadow: 0 0 0 3px #3659d912; }
+input::placeholder, textarea::placeholder { color: #a6afbd; }
+.field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.optional { color: #9aa3b1; font-size: 10px; font-weight: 500; }
+.section-title-row { display: flex; justify-content: space-between; align-items: center; }
+.section-title-row h2 { margin-bottom: 13px; }
+.analysis-input { min-height: 205px; line-height: 1.65; }
+.helper-text { margin: 7px 0 0; color: #929bab; font-size: 10px; line-height: 1.5; }
+.text-button { border: 0; padding: 0; background: transparent; color: var(--accent); font-size: 10px; font-weight: 700; cursor: pointer; }
+.signature-pad-wrap { position: relative; overflow: hidden; border: 1px dashed #cbd3df; border-radius: 7px; background: #fbfcfe; }
+.signature-pad { display: block; width: 100%; height: 105px; touch-action: none; cursor: crosshair; }
+.signature-placeholder { position: absolute; top: 43px; left: 0; right: 0; text-align: center; pointer-events: none; color: #b1b8c4; font-size: 11px; }
+.editor-footer { padding-top: 2px; }
+.full-width { width: 100%; }
+.editor-footer p { margin: 9px 0 0; text-align: center; color: #969eab; font-size: 10px; }
+.preview-area { min-width: 0; padding: 26px 32px 40px; display: flex; flex-direction: column; align-items: center; }
+.preview-toolbar { width: min(100%, 794px); display: flex; justify-content: space-between; align-items: center; margin: 0 auto 14px; color: #6f7a8e; font-size: 9px; font-weight: 800; letter-spacing: 1px; }
+.preview-toolbar > div { display: flex; align-items: center; gap: 8px; }
+.preview-dot { width: 7px; height: 7px; border-radius: 50%; background: #39b98a; box-shadow: 0 0 0 3px #39b98a20; }
+.paper-label { color: #a0a8b5; font-size: 9px; letter-spacing: .7px; }
+.paper { position: relative; width: min(100%, 794px); min-height: 1123px; background: #fff; box-shadow: 0 8px 35px #1b294015, 0 1px 4px #1b29400b; }
+.paper-accent { height: 7px; background: var(--accent); }
+.document-content { min-height: 1116px; padding: 70px 76px 45px; display: flex; flex-direction: column; }
+.document-kicker { color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: 1.7px; text-transform: uppercase; overflow-wrap: anywhere; }
+.document-title { margin: 16px 0 12px; max-width: 100%; color: #172033; font: 800 32px/1.2 'Manrope', sans-serif; letter-spacing: -1.1px; overflow-wrap: anywhere; }
+.document-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; color: #788397; font-size: 10px; }
+.document-meta strong { color: #354056; font-weight: 700; }
+.document-meta i { width: 3px; height: 3px; border-radius: 50%; background: #aeb6c3; }
+.document-rule { height: 1px; margin: 27px 0 29px; background: #e7eaf0; }
+.analysis-copy { color: #394357; font-size: 12px; line-height: 1.85; overflow-wrap: anywhere; white-space: normal; }
+.analysis-copy p { margin: 0 0 16px; white-space: pre-wrap; }
+.analysis-copy .empty-copy { color: #a6aebb; font-style: italic; }
+.approval-block { margin-top: auto; padding-top: 48px; width: 235px; }
+.approval-heading { margin-bottom: 16px; color: #9aa3b1; font-size: 8px; font-weight: 800; letter-spacing: 1.5px; }
+.signature-image-area { height: 65px; display: flex; align-items: flex-end; }
+.signature-image { display: block; max-width: 220px; max-height: 62px; object-fit: contain; object-position: left bottom; }
+.signature-empty { height: 1px; }
+.signature-line { height: 1px; background: #aeb6c3; }
+.signer-name { margin-top: 9px; color: #263147; font-size: 11px; font-weight: 700; }
+.signer-caption { margin-top: 3px; color: #8993a3; font-size: 9px; }
+.document-footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 48px; padding-top: 12px; border-top: 1px solid #edf0f4; color: #a0a8b5; font-size: 8px; }
+.preview-note { margin: 14px 0 0; color: #9aa3b1; font-size: 10px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+@media (max-width: 980px) {
+  .workspace { grid-template-columns: 370px minmax(0, 1fr); }
+  .editor-panel { padding: 25px 20px; }
+  .preview-area { padding: 24px 18px; }
+  .document-content { padding: 55px 48px 38px; }
+}
+@media (max-width: 720px) {
+  .topbar { height: 66px; padding: 0 16px; }
+  .brand-subtitle { display: none; }
+  .workspace { display: flex; flex-direction: column; }
+  .editor-panel { border-right: 0; border-bottom: 1px solid var(--line); padding: 24px 18px; }
+  .preview-area { padding: 22px 10px 32px; overflow: hidden; }
+  .paper { width: 100%; min-height: 900px; }
+  .document-content { min-height: 893px; padding: 42px 30px 30px; }
+  .document-title { font-size: 27px; }
+}
+@page { size: A4 portrait; margin: 0; }
+@media print {
+  html, body { width: 210mm; min-height: 297mm; background: #fff !important; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .no-print, .editor-panel, .topbar, .preview-toolbar, .preview-note { display: none !important; }
+  .app-shell, .workspace, .preview-area { display: block !important; width: 210mm !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  .paper { width: 210mm !important; min-height: 297mm !important; margin: 0 !important; box-shadow: none !important; page-break-after: auto; }
+  .paper-accent { height: 2mm; }
+  .document-content { min-height: 295mm !important; padding: 18mm 20mm 13mm !important; }
+  .document-title { font-size: 25pt; }
+  .analysis-copy { font-size: 10pt; line-height: 1.7; }
+  .analysis-copy p { break-inside: avoid; }
+  .approval-block { break-inside: avoid; }
+  .document-footer { margin-top: 35px; }
+}
