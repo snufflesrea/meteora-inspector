@@ -2,7 +2,7 @@
 
 **A Solana transaction inspection and analysis tool for Meteora DLMM.**
 
-[**Try the Web App**](https://meteora-inspector-web-flax.vercel.app/)
+[**Try the Web App**](https://meteora-inspector-web.vercel.app/)
 
 Meteora Inspector helps developers, builders, and security researchers understand what happens inside a Solana transaction involving [Meteora DLMM](https://meteora.ag/).
 

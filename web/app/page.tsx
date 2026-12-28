@@ -99,7 +99,9 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-[#09090b] text-white">
-      <div className="mx-auto max-w-5xl px-5 py-16">
+      <div className="mx-auto max-w-5xl px-6 py-12 sm:px-8 sm:py-16">
+
+        {/* Header */}
         <header className="mb-16">
           <div className="mb-3 text-sm font-medium tracking-widest text-emerald-400">
             SOLANA / METEORA DLMM
@@ -115,6 +117,7 @@ export default function Home() {
           </p>
         </header>
 
+        {/* Transaction Input */}
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
           <label
             htmlFor="signature"
@@ -133,13 +136,13 @@ export default function Home() {
               }
             }}
             placeholder="Enter Solana transaction signature..."
-            className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500"
+            className="mb-5 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500"
           />
 
           <button
             onClick={analyseTransaction}
             disabled={loading}
-            className="mt-4 flex w-full items-center justify-center rounded-xl bg-emerald-500 px-5 py-4 text-sm font-semibold text-black transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-w-36"
+            className="mt-4 mb-6 flex w-full items-center justify-center rounded-xl bg-emerald-500 px-5 py-4 text-sm font-semibold text-black transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-w-36"
           >
             {loading ? "Analysing..." : "Analyse"}
           </button>
@@ -151,14 +154,17 @@ export default function Home() {
           )}
         </section>
 
+        {/* Loading */}
         {loading && (
           <div className="mt-10 text-center text-sm text-zinc-400">
             Analysing transaction. Please wait...
           </div>
         )}
 
+        {/* Analysis Results */}
         {result && (
           <section className="mt-12 space-y-8">
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl font-semibold">Analysis Results</h2>
 
@@ -173,6 +179,7 @@ export default function Home() {
               </span>
             </div>
 
+            {/* Transaction Signature */}
             <div className="break-all rounded-xl border border-zinc-800 bg-zinc-900/40 p-4">
               <p className="mb-2 text-xs text-zinc-500">Transaction</p>
               <p className="font-mono text-sm text-zinc-300">
@@ -180,6 +187,7 @@ export default function Home() {
               </p>
             </div>
 
+            {/* Statistics */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <Stat label="Total Accounts" value={result.total_accounts} />
               <Stat label="Outer Instructions" value={result.outer_instructions} />
@@ -193,6 +201,7 @@ export default function Home() {
               />
             </div>
 
+            {/* Meteora Analysis */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-5">
               <h3 className="mb-4 font-semibold">Meteora Analysis</h3>
 
@@ -215,6 +224,7 @@ export default function Home() {
               </div>
             </div>
 
+            {/* Decoded Instructions */}
             <div>
               <h3 className="mb-4 text-lg font-semibold">
                 Decoded Instructions ({result.instructions.length})
@@ -244,17 +254,20 @@ export default function Home() {
                       {instruction.discriminator.join(", ")}
                     </p>
 
+                    {/* Event */}
                     {instruction.event && (
                       <div className="mt-4 rounded-lg bg-zinc-950 p-3">
                         <p className="mb-2 text-xs font-semibold text-emerald-400">
                           Event: {instruction.event.name}
                         </p>
+
                         <pre className="overflow-x-auto whitespace-pre-wrap break-words text-xs text-zinc-400">
                           {instruction.event.data}
                         </pre>
                       </div>
                     )}
 
+                    {/* Accounts */}
                     <div className="mt-4">
                       <p className="mb-2 text-xs font-semibold text-zinc-500">
                         ACCOUNTS
@@ -269,6 +282,7 @@ export default function Home() {
                             <span className="text-zinc-400">
                               {account.name}
                             </span>
+
                             <span className="break-all font-mono text-zinc-500">
                               {account.address}
                             </span>
@@ -281,6 +295,7 @@ export default function Home() {
               </div>
             </div>
 
+            {/* Token Balance Changes */}
             <div>
               <h3 className="mb-4 text-lg font-semibold">
                 Token Balance Changes ({result.token_balance_changes.length})
@@ -311,12 +326,15 @@ export default function Home() {
                           <td className="max-w-48 break-all p-4 font-mono text-xs text-zinc-400">
                             {balance.mint}
                           </td>
+
                           <td className="p-4 tabular-nums">
                             {formatAmount(balance.pre_amount)}
                           </td>
+
                           <td className="p-4 tabular-nums">
                             {formatAmount(balance.post_amount)}
                           </td>
+
                           <td
                             className={`p-4 font-medium tabular-nums ${
                               balance.change > 0
@@ -336,12 +354,15 @@ export default function Home() {
                 </div>
               )}
             </div>
+
           </section>
         )}
 
+        {/* Footer */}
         <footer className="mt-20 border-t border-zinc-800 pt-6 text-center text-xs text-zinc-600">
           Meteora Inspector · Solana Transaction Analysis
         </footer>
+
       </div>
     </main>
   );
