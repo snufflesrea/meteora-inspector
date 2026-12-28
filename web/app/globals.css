@@ -8,10 +8,18 @@
   --accent: #3659d9;
   --accent-dark: #2948bd;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; }
-body { background: #f2f4f8; color: var(--ink); font-family: 'DM Sans', sans-serif; }
-button, input, textarea { font: inherit; }
+
+@layer base {
+  * { box-sizing: border-box; }
+  html, body { margin: 8px; min-height: 100%; }
+  body { background: #f2f4f8; color: var(--ink); font-family: 'DM Sans', sans-serif; }
+  button, input, textarea { margin-top: 8px;font: inherit; }
+  label { display: block; margin-bottom: 2px; color: #4f596c; font-size: 11px; font-weight: 700; }
+  input, textarea { display: block; width: 100%; margin-top: 7px; border: 1px solid #dfe4ec; border-radius: 7px; outline: none; background: #fff; color: var(--ink); font-size: 12px; font-weight: 400; transition: border .15s, box-shadow .15s; }
+  input { height: 39px; padding: 0 11px; }
+  textarea { padding: 11px; resize: vertical; }
+}
+
 .app-shell { min-height: 100vh; }
 .topbar {
   height: 76px; padding: 0 34px; background: #fff; border-bottom: 1px solid var(--line);
@@ -32,10 +40,7 @@ button, input, textarea { font: inherit; }
 .step-chip { padding: 6px 8px; border-radius: 6px; background: #f0f3ff; color: var(--accent); font-size: 10px; font-weight: 700; }
 .form-section { padding: 0 0 23px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
 .form-section h2 { margin: 0 0 15px; font: 700 13px 'Manrope'; }
-label { display: block; margin-bottom: 13px; color: #4f596c; font-size: 11px; font-weight: 700; }
-input, textarea { display: block; width: 100%; margin-top: 7px; border: 1px solid #dfe4ec; border-radius: 7px; outline: none; background: #fff; color: var(--ink); font-size: 12px; font-weight: 400; transition: border .15s, box-shadow .15s; }
-input { height: 39px; padding: 0 11px; }
-textarea { padding: 11px; resize: vertical; }
+
 input:focus, textarea:focus { border-color: #8da2f2; box-shadow: 0 0 0 3px #3659d912; }
 input::placeholder, textarea::placeholder { color: #a6afbd; }
 .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
