@@ -33,7 +33,7 @@ pub fn router(state: AppState) -> Router {
     let cors = CorsLayer::new()
         .allow_origin("http://localhost:3000".parse::<HeaderValue>().unwrap())
         .allow_origin(
-            "https://meteora-inspector-web-flax.vercel.app"
+            "https://meteora-inspector-web.vercel.app"
                 .parse::<HeaderValue>()
                 .unwrap(),
         )
