@@ -31,13 +31,16 @@ pub struct AnalyzeRequest {
 
 pub fn router(state: AppState) -> Router {
     let cors = CorsLayer::new()
-        .allow_origin("http://localhost:3000".parse::<HeaderValue>().unwrap())
-        .allow_origin(
+        .allow_origin([
+            "http://localhost:3000".parse::<HeaderValue>().unwrap(),
             "https://meteora-inspector-web.vercel.app"
                 .parse::<HeaderValue>()
                 .unwrap(),
-        )
-        .allow_methods([Method::POST])
+            "https://meteora-inspector-web-flax.vercel.app"
+                .parse::<HeaderValue>()
+                .unwrap(),
+        ])
+        .allow_methods([Method::POST, Method::OPTIONS])
         .allow_headers([CONTENT_TYPE]);
 
     Router::new()
